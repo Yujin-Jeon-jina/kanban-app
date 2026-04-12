@@ -13,8 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { TaskForm } from "./TaskForm";
 import { AddToCalendarButton } from "./AddToCalendarButton";
 import { UserAvatar } from "@/components/users/UserAvatar";
-import { formatDateTime, formatRelative, PRIORITY_COLORS, PRIORITY_LABELS } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { formatDateTime, formatRelative, cn } from "@/lib/utils";
+import { PRIORITY_COLORS, PRIORITY_LABELS } from "@/types";
 import type { Task, TaskStatus, CreateTaskPayload } from "@/types";
 
 interface TaskDetailModalProps {
