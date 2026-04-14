@@ -64,11 +64,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ data: { userId: existingUser.id, invited: false } });
   }
 
-  // User hasn't signed up yet — can't add them until they log in with Google
-  return NextResponse.json(
-    {
-      error: `${email} 사용자가 아직 가입하지 않았습니다. 먼저 Google로 로그인하도록 안내해주세요.`,
-    },
-    { status: 404 }
-  );
+  // User hasn't signed up yet — pre-create a placeholder user row
+  // When they log in via Google, auth/config.ts looks up by email and reuses this ID
+  const placeholderId = crypto.randomUUID();
+  const name = email.split("@")[0];
+
+  const { error: createError } = await serviceClient
+    .from("users")
+    .insert({ id: placeholderId, email, name });
+
+  if (createError) {
+    return NextResponse.json({ error: createError.message }, { status: 500 });
+  }
+
+  const { error: memberError } = await serviceClient
+    .from("workspace_members")
+    .insert({ workspace_id: workspaceId, user_id: placeholderId, role });
+
+  if (memberError) {
+    return NextResponse.json({ error: memberError.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ data: { userId: placeholderId, invited: true } });
 }
