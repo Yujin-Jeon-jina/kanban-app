@@ -41,11 +41,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Look up user in the public users table by email (case-insensitive)
+  const normalizedEmail = email.toLowerCase();
+
+  // Look up user in the public users table by email (normalized)
   const { data: existingUser } = await serviceClient
     .from("users")
     .select("id")
-    .ilike("email", email)
+    .eq("email", normalizedEmail)
     .single();
 
   if (existingUser) {
@@ -67,11 +69,11 @@ export async function POST(req: NextRequest) {
   // User hasn't signed up yet — pre-create a placeholder user row
   // When they log in via Google, auth/config.ts looks up by email and reuses this ID
   const placeholderId = crypto.randomUUID();
-  const name = email.split("@")[0];
+  const name = normalizedEmail.split("@")[0];
 
   const { error: createError } = await serviceClient
     .from("users")
-    .insert({ id: placeholderId, email, name });
+    .insert({ id: placeholderId, email: normalizedEmail, name });
 
   if (createError) {
     return NextResponse.json({ error: createError.message }, { status: 500 });

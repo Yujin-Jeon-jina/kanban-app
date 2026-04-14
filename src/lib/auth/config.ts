@@ -25,21 +25,23 @@ export const authConfig: NextAuthConfig = {
       try {
         const supabase = createServiceClient();
 
-        // 1. Look up existing user by email to reuse their ID (case-insensitive)
-        const { data: existingUser } = await supabase
+        // 1. Look up existing user by email (normalized to lowercase, oldest first)
+        const normalizedEmail = user.email!.toLowerCase();
+        const { data: existingUsers } = await supabase
           .from("users")
           .select("id")
-          .ilike("email", user.email!)
-          .single();
+          .ilike("email", normalizedEmail)
+          .order("created_at", { ascending: true });
+        const existingUser = existingUsers?.[0] ?? null;
 
         const userId = existingUser?.id ?? user.id!;
         user.id = userId; // ensure JWT uses the canonical ID
 
-        // 2. Upsert user into public.users (keyed by canonical ID)
+        // 2. Upsert user into public.users (keyed by canonical ID, email normalized)
         await supabase.from("users").upsert(
           {
             id: userId,
-            email: user.email,
+            email: normalizedEmail,
             name: user.name ?? user.email,
             avatar_url: user.image ?? null,
           },
