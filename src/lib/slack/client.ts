@@ -83,17 +83,28 @@ export async function sendStatusChangedNotification(
   newStatus: TaskStatus,
   actorId: string
 ) {
+  console.log("[Slack] sendStatusChangedNotification called", { taskId: task.id, workspaceId: task.workspace_id, oldStatus, newStatus });
+
   const [workspace, actor, assigneeNames] = await Promise.all([
     getWorkspaceSlack(task.workspace_id),
     getActorProfile(actorId),
     getAssigneeNames(task.id),
   ]);
 
-  if (!workspace?.slack_webhook_url) return;
-  if (workspace.slack_notify_status_change === false) return;
+  console.log("[Slack] workspace slack config:", { webhookUrl: workspace?.slack_webhook_url ? "SET" : "NULL", notifyStatusChange: workspace?.slack_notify_status_change });
+
+  if (!workspace?.slack_webhook_url) {
+    console.log("[Slack] no webhook URL, skipping");
+    return;
+  }
+  if (workspace.slack_notify_status_change === false) {
+    console.log("[Slack] notify_status_change is false, skipping");
+    return;
+  }
 
   const message = statusChangedMessage(task, oldStatus, newStatus, actor, assigneeNames);
-  await sendSlackMessage(workspace.slack_webhook_url, message);
+  const result = await sendSlackMessage(workspace.slack_webhook_url, message);
+  console.log("[Slack] sendSlackMessage result:", result);
 }
 
 export async function sendDueDateReminders() {
