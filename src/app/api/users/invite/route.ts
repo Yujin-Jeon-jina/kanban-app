@@ -41,32 +41,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Look up existing user by email
-  const { data: existingUsers } = await serviceClient
-    .from("user_profiles")
+  // Look up user in the public users table by email (NextAuth users)
+  const { data: existingUser } = await serviceClient
+    .from("users")
     .select("id")
-    .eq("id", (
-      await serviceClient
-        .from("auth.users")
-        .select("id")
-        .eq("email", email)
-        .single()
-    ).data?.id ?? "");
+    .eq("email", email)
+    .single();
 
-  let userId: string | null = null;
-
-  // Try to find user via auth admin API
-  const { data: authUsers } = await serviceClient.auth.admin.listUsers();
-  const existingAuthUser = authUsers?.users?.find((u) => u.email === email);
-
-  if (existingAuthUser) {
-    userId = existingAuthUser.id;
-
-    // Add to workspace
+  if (existingUser) {
+    // User already signed up — add to workspace
     const { error: memberError } = await serviceClient
       .from("workspace_members")
       .upsert(
-        { workspace_id: workspaceId, user_id: userId, role },
+        { workspace_id: workspaceId, user_id: existingUser.id, role },
         { onConflict: "workspace_id,user_id" }
       );
 
@@ -74,21 +61,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: memberError.message }, { status: 500 });
     }
 
-    return NextResponse.json({ data: { userId, invited: false } });
+    return NextResponse.json({ data: { userId: existingUser.id, invited: false } });
   }
 
-  // User doesn't exist — send invite email
-  const { data: inviteData, error: inviteError } =
-    await serviceClient.auth.admin.inviteUserByEmail(email, {
-      data: { workspace_id: workspaceId, role },
-    });
-
-  if (inviteError) {
-    return NextResponse.json({ error: inviteError.message }, { status: 500 });
-  }
-
+  // User hasn't signed up yet — can't add them until they log in with Google
   return NextResponse.json(
-    { data: { userId: inviteData.user.id, invited: true } },
-    { status: 201 }
+    {
+      error: `${email} 사용자가 아직 가입하지 않았습니다. 먼저 Google로 로그인하도록 안내해주세요.`,
+    },
+    { status: 404 }
   );
 }
