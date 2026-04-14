@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { createTaskSchema } from "@/lib/validations/task";
 import { sendTaskAssignedNotifications } from "@/lib/slack/client";
 
@@ -19,12 +19,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "workspace_id required" }, { status: 400 });
   }
 
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   let query = supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:user_profiles(*)), labels:task_labels(label:labels(*))`
+      `*, assignees:task_assignees(user_id, user:user_profiles(id, name, avatar_url)), labels:task_labels(label:labels(id, name, color))`
     )
     .eq("workspace_id", workspaceId)
     .order("position", { ascending: true });
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { assignee_ids, label_ids, ...taskData } = parsed.data;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   // Get max position for the target column
   const { data: maxPosData } = await supabase.rpc("get_column_max_position", {
