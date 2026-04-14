@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, CalendarDays, Users, Settings, Zap } from "lucide-react";
+import { LayoutGrid, CalendarDays, Users, Zap, Archive } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/board", icon: LayoutGrid, label: "보드" },
   { href: "/calendar", icon: CalendarDays, label: "캘린더" },
+  { href: "/archive", icon: Archive, label: "아카이브" },
   { href: "/settings/members", icon: Users, label: "팀원 관리" },
   { href: "/settings/integrations", icon: Zap, label: "연동 설정" },
 ];

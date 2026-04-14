@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
   const workspaceId = searchParams.get("workspace_id");
   const status = searchParams.get("status");
   const assigneeId = searchParams.get("assignee_id");
+  const archived = searchParams.get("archived") === "true";
 
   if (!workspaceId) {
     return NextResponse.json({ error: "workspace_id required" }, { status: 400 });
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest) {
       `*, assignees:task_assignees(user_id, user:user_profiles(id, name, avatar_url)), labels:task_labels(label:labels(id, name, color))`
     )
     .eq("workspace_id", workspaceId)
-    .order("position", { ascending: true });
+    .eq("archived", archived)
+    .order("updated_at", { ascending: false });
 
   if (status) query = query.eq("status", status);
   if (assigneeId) {

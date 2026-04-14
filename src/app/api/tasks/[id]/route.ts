@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { updateTaskSchema } from "@/lib/validations/task";
 import { sendStatusChangedNotification } from "@/lib/slack/client";
 import type { TaskStatus } from "@/types";
@@ -15,7 +15,7 @@ export async function GET(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   const { data, error } = await supabase
     .from("tasks")
@@ -52,7 +52,7 @@ export async function PATCH(
   }
 
   const { assignee_ids, label_ids, ...taskUpdates } = parsed.data;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   // Get current task to detect status change
   const { data: currentTask } = await supabase
@@ -118,7 +118,7 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   const { error } = await supabase.from("tasks").delete().eq("id", id);
   if (error) {

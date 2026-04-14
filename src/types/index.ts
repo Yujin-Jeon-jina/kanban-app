@@ -103,6 +103,7 @@ export interface Task {
   google_calendar_event_url: string | null;
   notion_page_id: string | null;
   slack_reminder_sent_at: string | null;
+  archived: boolean;
   assignees?: TaskAssignee[];
   labels?: Label[];
   comments?: TaskComment[];
