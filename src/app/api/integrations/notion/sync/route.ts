@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import {
   syncAllTasksToNotion,
   pullFromNotion,
@@ -13,16 +13,22 @@ export async function POST(req: NextRequest) {
   }
 
   const { direction } = await req.json().catch(() => ({}));
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
-  // Get workspace
-  const { data: membership } = await supabase
+  // Get workspace — prefer team workspaces (member/admin) over personal (owner)
+  const { data: memberships } = await supabase
     .from("workspace_members")
-    .select("workspace_id")
+    .select("workspace_id, role")
     .eq("user_id", session.user.id)
-    .order("joined_at")
-    .limit(1)
-    .single();
+    .order("joined_at");
+
+  const membership = memberships
+    ?.sort((a, b) => {
+      if (a.role !== "owner" && b.role === "owner") return -1;
+      if (a.role === "owner" && b.role !== "owner") return 1;
+      return 0;
+    })
+    .at(0);
 
   if (!membership) {
     return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
