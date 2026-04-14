@@ -11,35 +11,44 @@ export default async function IntegrationsPage() {
   const session = await requireAuth();
   const supabase = createServiceClient();
 
+  const u = session.user!;
   const [{ data: profile }, { data: integrations }, { data: membership }] =
     await Promise.all([
-      supabase.from("user_profiles").select("*").eq("id", session.user.id).single(),
+      supabase.from("users").select("*").eq("id", u.id).single(),
       supabase
         .from("user_integrations")
         .select(
-          "google_refresh_token, google_calendar_id, slack_webhook_url, slack_notify_assigned, slack_notify_status_change, slack_notify_due_date_hours, notion_access_token, notion_database_id, notion_sync_direction, updated_at"
+          "google_refresh_token, google_calendar_id, notion_access_token, notion_database_id, notion_sync_direction, updated_at"
         )
-        .eq("user_id", session.user.id)
+        .eq("user_id", u.id)
         .single(),
       supabase
         .from("workspace_members")
-        .select("workspace:workspaces(name)")
-        .eq("user_id", session.user.id)
+        .select("workspace_id, role, workspace:workspaces(name, slack_webhook_url, slack_notify_assigned, slack_notify_status_change, slack_notify_due_date_hours)")
+        .eq("user_id", u.id)
         .order("joined_at")
         .limit(1)
         .single(),
     ]);
 
   const user: User = {
-    id: session.user.id!,
-    email: session.user.email ?? "",
-    name: profile?.name ?? session.user.email ?? "사용자",
-    avatar_url: profile?.avatar_url ?? session.user.image ?? null,
+    id: u.id!,
+    email: u.email ?? "",
+    name: profile?.name ?? u.email ?? "사용자",
+    avatar_url: profile?.avatar_url ?? u.image ?? null,
     created_at: profile?.created_at ?? new Date().toISOString(),
   };
 
-  const workspace = (membership?.workspace as { name: string } | null);
+  const workspace = (membership?.workspace as unknown as {
+    name: string;
+    slack_webhook_url: string | null;
+    slack_notify_assigned: boolean;
+    slack_notify_status_change: boolean;
+    slack_notify_due_date_hours: number;
+  } | null);
+
   const integ = integrations as Partial<UserIntegrations> | null;
+  const isAdmin = ["owner", "admin"].includes(membership?.role ?? "");
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
@@ -60,10 +69,11 @@ export default async function IntegrationsPage() {
             />
 
             <SlackIntegration
-              currentWebhookUrl={integ?.slack_webhook_url ?? null}
-              notifyAssigned={integ?.slack_notify_assigned ?? true}
-              notifyStatusChange={integ?.slack_notify_status_change ?? true}
-              notifyDueDateHours={integ?.slack_notify_due_date_hours ?? 24}
+              currentWebhookUrl={workspace?.slack_webhook_url ?? null}
+              notifyAssigned={workspace?.slack_notify_assigned ?? true}
+              notifyStatusChange={workspace?.slack_notify_status_change ?? true}
+              notifyDueDateHours={workspace?.slack_notify_due_date_hours ?? 24}
+              isAdmin={isAdmin}
             />
 
             <NotionIntegration

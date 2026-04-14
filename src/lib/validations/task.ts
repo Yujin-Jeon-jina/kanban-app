@@ -8,7 +8,18 @@ export const createTaskSchema = z.object({
   description: z.string().max(10000).optional(),
   status: taskStatusSchema.default("대기중"),
   priority: taskPrioritySchema.default("medium"),
-  due_date: z.string().datetime({ offset: true }).optional().nullable(),
+  due_date: z.string().optional().nullable().transform((v) => {
+    if (!v || v === "") return undefined;
+    // datetime-local returns "YYYY-MM-DDTHH:mm" without timezone — append local offset
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) {
+      const offset = -new Date().getTimezoneOffset();
+      const sign = offset >= 0 ? "+" : "-";
+      const h = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
+      const m = String(Math.abs(offset) % 60).padStart(2, "0");
+      return `${v}:00${sign}${h}:${m}`;
+    }
+    return v;
+  }),
   assignee_ids: z.array(z.string().uuid()).default([]),
   label_ids: z.array(z.string().uuid()).default([]),
 });

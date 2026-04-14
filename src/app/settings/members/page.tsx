@@ -9,29 +9,30 @@ export default async function MembersSettingsPage() {
   const session = await requireAuth();
   const supabase = createServiceClient();
 
+  const u = session.user!;
   const { data: profile } = await supabase
-    .from("user_profiles")
+    .from("users")
     .select("*")
-    .eq("id", session.user.id)
+    .eq("id", u.id)
     .single();
 
   const { data: membership } = await supabase
     .from("workspace_members")
     .select("workspace_id, role, workspace:workspaces(name)")
-    .eq("user_id", session.user.id)
+    .eq("user_id", u.id)
     .order("joined_at")
     .limit(1)
     .single();
 
   const user: User = {
-    id: session.user.id!,
-    email: session.user.email ?? "",
-    name: profile?.name ?? session.user.email ?? "사용자",
-    avatar_url: profile?.avatar_url ?? session.user.image ?? null,
+    id: u.id!,
+    email: u.email ?? "",
+    name: profile?.name ?? u.email ?? "사용자",
+    avatar_url: profile?.avatar_url ?? u.image ?? null,
     created_at: profile?.created_at ?? new Date().toISOString(),
   };
 
-  const workspace = (membership?.workspace as { name: string } | null);
+  const workspace = (membership?.workspace as unknown as { name: string } | null);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
@@ -41,7 +42,7 @@ export default async function MembersSettingsPage() {
         <main className="flex-1 overflow-auto p-8">
           <UserManagementPanel
             workspaceId={membership?.workspace_id ?? ""}
-            currentUserId={session.user.id!}
+            currentUserId={session.user!.id!}
             currentUserRole={(membership?.role as WorkspaceMember["role"]) ?? "member"}
           />
         </main>

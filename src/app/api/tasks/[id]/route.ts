@@ -20,7 +20,7 @@ export async function GET(
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:user_profiles(*)), labels:task_labels(label:labels(*)), comments:task_comments(*, user:user_profiles(*))`
+      `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*)), comments:task_comments(*, user:users(*))`
     )
     .eq("id", id)
     .single();

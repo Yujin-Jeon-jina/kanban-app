@@ -12,6 +12,7 @@ interface SlackIntegrationProps {
   notifyAssigned: boolean;
   notifyStatusChange: boolean;
   notifyDueDateHours: number;
+  isAdmin: boolean;
 }
 
 interface SlackFormData {
@@ -26,6 +27,7 @@ export function SlackIntegration({
   notifyAssigned,
   notifyStatusChange,
   notifyDueDateHours,
+  isAdmin,
 }: SlackIntegrationProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -91,7 +93,7 @@ export function SlackIntegration({
           </div>
           <div>
             <h3 className="font-semibold text-gray-900">Slack</h3>
-            <p className="text-sm text-gray-500">태스크 변경 알림을 Slack으로 받으세요</p>
+            <p className="text-sm text-gray-500">워크스페이스 전체 알림을 Slack으로 받으세요</p>
           </div>
         </div>
         {currentWebhookUrl ? (
@@ -106,6 +108,12 @@ export function SlackIntegration({
           </div>
         )}
       </div>
+
+      {!isAdmin && (
+        <p className="mt-3 text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2">
+          Slack 설정은 관리자(owner/admin)만 변경할 수 있습니다.
+        </p>
+      )}
 
       <form onSubmit={handleSubmit(onSave)} className="mt-4 space-y-4">
         <div className="space-y-1">
@@ -159,7 +167,7 @@ export function SlackIntegration({
         </div>
 
         <div className="flex items-center justify-between">
-          <Button type="submit" size="sm" disabled={isSaving}>
+          <Button type="submit" size="sm" disabled={isSaving || !isAdmin}>
             {isSaving ? "저장 중..." : "저장"}
           </Button>
           {saveMsg && <p className="text-sm text-green-600">{saveMsg}</p>}
@@ -168,6 +176,7 @@ export function SlackIntegration({
 
       <p className="mt-3 text-xs text-gray-400">
         Slack 앱 &gt; Incoming Webhooks에서 Webhook URL을 생성하세요.
+        워크스페이스의 모든 팀원에게 동일한 채널로 알림이 전송됩니다.
         리마인드는 매일 자동으로 실행됩니다.
       </p>
     </div>

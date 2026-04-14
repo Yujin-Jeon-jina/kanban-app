@@ -24,20 +24,22 @@ export async function GET(req: NextRequest) {
   let query = supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:user_profiles(*)), labels:task_labels(label:labels(*))`
+      `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*))`
     )
     .eq("workspace_id", workspaceId)
     .order("position", { ascending: true });
 
   if (status) query = query.eq("status", status);
   if (assigneeId) {
-    query = query.in(
-      "id",
-      supabase
-        .from("task_assignees")
-        .select("task_id")
-        .eq("user_id", assigneeId) as unknown as string[]
-    );
+    const { data: assigneeTasks } = await supabase
+      .from("task_assignees")
+      .select("task_id")
+      .eq("user_id", assigneeId);
+    const taskIds = assigneeTasks?.map((t) => t.task_id) ?? [];
+    if (taskIds.length === 0) {
+      return NextResponse.json({ data: [] });
+    }
+    query = query.in("id", taskIds);
   }
 
   const { data, error } = await query;
@@ -118,7 +120,7 @@ export async function POST(req: NextRequest) {
   const { data: fullTask } = await supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:user_profiles(*)), labels:task_labels(label:labels(*))`
+      `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*))`
     )
     .eq("id", task.id)
     .single();

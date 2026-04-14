@@ -13,28 +13,29 @@ export default async function CalendarLayout({
   const supabase = createServiceClient();
 
   const { data: profile } = await supabase
-    .from("user_profiles")
+    .from("users")
     .select("*")
-    .eq("id", session.user.id)
+    .eq("id", session.user!.id)
     .single();
 
   const { data: membership } = await supabase
     .from("workspace_members")
     .select("workspace:workspaces(id, name)")
-    .eq("user_id", session.user.id)
+    .eq("user_id", session.user!.id)
     .order("joined_at")
     .limit(1)
     .single();
 
+  const u = session.user!;
   const user: User = {
-    id: session.user.id!,
-    email: session.user.email ?? "",
-    name: profile?.name ?? session.user.email ?? "사용자",
-    avatar_url: profile?.avatar_url ?? session.user.image ?? null,
+    id: u.id!,
+    email: u.email ?? "",
+    name: profile?.name ?? u.email ?? "사용자",
+    avatar_url: profile?.avatar_url ?? u.image ?? null,
     created_at: profile?.created_at ?? new Date().toISOString(),
   };
 
-  const workspace = (membership?.workspace as { id: string; name: string } | null);
+  const workspace = (membership?.workspace as unknown as { id: string; name: string } | null);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">

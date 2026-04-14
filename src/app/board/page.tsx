@@ -17,7 +17,7 @@ export default async function BoardPage({ searchParams }: BoardPageProps) {
   const { data: membership } = await supabase
     .from("workspace_members")
     .select("workspace_id")
-    .eq("user_id", session.user.id)
+    .eq("user_id", session.user!.id)
     .order("joined_at")
     .limit(1)
     .single();
@@ -34,7 +34,7 @@ export default async function BoardPage({ searchParams }: BoardPageProps) {
     <div className="h-full">
       <KanbanBoard
         workspaceId={membership.workspace_id}
-        userId={session.user.id!}
+        userId={session.user!.id!}
         viewMode={viewMode}
       />
     </div>

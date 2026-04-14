@@ -27,23 +27,33 @@ export async function sendSlackMessage(
   }
 }
 
-async function getAssigneeWebhooks(taskId: string) {
+async function getWorkspaceSlack(workspaceId: string) {
   const supabase = createServiceClient();
   const { data } = await supabase
-    .from("task_assignees")
-    .select("user_id, user_integrations!inner(slack_webhook_url, slack_notify_assigned)")
-    .eq("task_id", taskId);
-  return data ?? [];
+    .from("workspaces")
+    .select("slack_webhook_url, slack_notify_assigned, slack_notify_status_change, slack_notify_due_date_hours")
+    .eq("id", workspaceId)
+    .single();
+  return data;
 }
 
 async function getActorProfile(actorId: string): Promise<User | undefined> {
   const supabase = createServiceClient();
   const { data } = await supabase
-    .from("user_profiles")
+    .from("users")
     .select("*")
     .eq("id", actorId)
     .single();
   return data ?? undefined;
+}
+
+async function getAssigneeNames(taskId: string): Promise<string[]> {
+  const supabase = createServiceClient();
+  const { data } = await supabase
+    .from("task_assignees")
+    .select("user:users(name)")
+    .eq("task_id", taskId);
+  return (data ?? []).map((row) => (row.user as { name: string } | null)?.name ?? "").filter(Boolean);
 }
 
 export async function sendTaskAssignedNotifications(
@@ -51,24 +61,17 @@ export async function sendTaskAssignedNotifications(
   assigneeIds: string[],
   actorId: string
 ) {
-  const supabase = createServiceClient();
-  const actor = await getActorProfile(actorId);
+  const [workspace, actor, assigneeNames] = await Promise.all([
+    getWorkspaceSlack(task.workspace_id),
+    getActorProfile(actorId),
+    getAssigneeNames(task.id),
+  ]);
 
-  const { data: integrations } = await supabase
-    .from("user_integrations")
-    .select("user_id, slack_webhook_url, slack_notify_assigned")
-    .in("user_id", assigneeIds)
-    .eq("slack_notify_assigned", true)
-    .not("slack_webhook_url", "is", null);
+  if (!workspace?.slack_webhook_url) return;
+  if (!workspace.slack_notify_assigned) return;
 
-  if (!integrations) return;
-
-  const message = taskAssignedMessage(task, actor);
-  await Promise.allSettled(
-    integrations
-      .filter((i) => i.slack_webhook_url)
-      .map((i) => sendSlackMessage(i.slack_webhook_url!, message))
-  );
+  const message = taskAssignedMessage(task, actor, assigneeNames);
+  await sendSlackMessage(workspace.slack_webhook_url, message);
 }
 
 export async function sendStatusChangedNotification(
@@ -77,39 +80,22 @@ export async function sendStatusChangedNotification(
   newStatus: TaskStatus,
   actorId: string
 ) {
-  const supabase = createServiceClient();
-  const actor = await getActorProfile(actorId);
+  const [workspace, actor, assigneeNames] = await Promise.all([
+    getWorkspaceSlack(task.workspace_id),
+    getActorProfile(actorId),
+    getAssigneeNames(task.id),
+  ]);
 
-  // Get all assignees' Slack webhooks
-  const { data: assignees } = await supabase
-    .from("task_assignees")
-    .select("user_id")
-    .eq("task_id", task.id);
+  if (!workspace?.slack_webhook_url) return;
+  if (!workspace.slack_notify_status_change) return;
 
-  if (!assignees?.length) return;
-
-  const userIds = assignees.map((a) => a.user_id);
-  const { data: integrations } = await supabase
-    .from("user_integrations")
-    .select("slack_webhook_url, slack_notify_status_change")
-    .in("user_id", userIds)
-    .eq("slack_notify_status_change", true)
-    .not("slack_webhook_url", "is", null);
-
-  if (!integrations) return;
-
-  const message = statusChangedMessage(task, oldStatus, newStatus, actor);
-  await Promise.allSettled(
-    integrations
-      .filter((i) => i.slack_webhook_url)
-      .map((i) => sendSlackMessage(i.slack_webhook_url!, message))
-  );
+  const message = statusChangedMessage(task, oldStatus, newStatus, actor, assigneeNames);
+  await sendSlackMessage(workspace.slack_webhook_url, message);
 }
 
 export async function sendDueDateReminders() {
   const supabase = createServiceClient();
 
-  // Find tasks with due_date within next 25 hours that haven't been reminded
   const soon = new Date(Date.now() + 25 * 60 * 60 * 1000).toISOString();
   const now = new Date().toISOString();
 
@@ -126,25 +112,13 @@ export async function sendDueDateReminders() {
   let reminded = 0;
 
   for (const task of tasks) {
-    const userIds = task.assignees?.map((a: { user_id: string }) => a.user_id) ?? [];
-    if (!userIds.length) continue;
+    const workspace = await getWorkspaceSlack(task.workspace_id);
+    if (!workspace?.slack_webhook_url) continue;
 
-    const { data: integrations } = await supabase
-      .from("user_integrations")
-      .select("slack_webhook_url")
-      .in("user_id", userIds)
-      .not("slack_webhook_url", "is", null);
+    const assigneeNames = await getAssigneeNames(task.id);
+    const message = dueDateReminderMessage(task as Task, assigneeNames);
+    await sendSlackMessage(workspace.slack_webhook_url, message);
 
-    if (!integrations?.length) continue;
-
-    const message = dueDateReminderMessage(task as Task);
-    await Promise.allSettled(
-      integrations
-        .filter((i) => i.slack_webhook_url)
-        .map((i) => sendSlackMessage(i.slack_webhook_url!, message))
-    );
-
-    // Mark reminder as sent
     await supabase
       .from("tasks")
       .update({ slack_reminder_sent_at: new Date().toISOString() })
