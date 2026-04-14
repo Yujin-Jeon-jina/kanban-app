@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await supabase
     .from("workspace_members")
-    .select("*, user:user_profiles(*)")
+    .select("*, user:users(*)")
     .eq("workspace_id", workspaceId)
     .order("joined_at");
 

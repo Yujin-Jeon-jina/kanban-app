@@ -77,6 +77,7 @@ export function TaskDetailModal({
 
         {isEditing || !task ? (
           <TaskForm
+            workspaceId={workspaceId}
             defaultValues={
               task
                 ? {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "@/components/ui/input";
@@ -15,20 +16,38 @@ import {
 } from "@/components/ui/select";
 import { createTaskSchema, type CreateTaskInput } from "@/lib/validations/task";
 import { BOARD_COLUMNS, PRIORITY_LABELS } from "@/types";
-import type { Task, TaskStatus, TaskPriority } from "@/types";
+import type { TaskStatus, TaskPriority } from "@/types";
+
+interface Member {
+  user_id: string;
+  user: { id: string; name: string; avatar_url: string | null };
+}
 
 interface TaskFormProps {
+  workspaceId?: string;
   defaultValues?: Partial<CreateTaskInput>;
   onSubmit: (data: CreateTaskInput) => Promise<void>;
   onCancel: () => void;
   isLoading?: boolean;
 }
 
-export function TaskForm({ defaultValues, onSubmit, onCancel, isLoading }: TaskFormProps) {
+export function TaskForm({ workspaceId, defaultValues, onSubmit, onCancel, isLoading }: TaskFormProps) {
+  const [members, setMembers] = useState<Member[]>([]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    fetch(`/api/users?workspace_id=${workspaceId}`)
+      .then((r) => r.json())
+      .then((d) => setMembers(d.data ?? []))
+      .catch(() => {});
+  }, [workspaceId]);
+
   const {
     register,
     handleSubmit,
     control,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<CreateTaskInput>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,9 +57,21 @@ export function TaskForm({ defaultValues, onSubmit, onCancel, isLoading }: TaskF
       description: "",
       status: "대기중",
       priority: "medium",
+      assignee_ids: [],
       ...defaultValues,
     },
   });
+
+  const selectedAssignees = watch("assignee_ids") ?? [];
+
+  function toggleAssignee(userId: string) {
+    const current = selectedAssignees;
+    if (current.includes(userId)) {
+      setValue("assignee_ids", current.filter((id) => id !== userId));
+    } else {
+      setValue("assignee_ids", [...current, userId]);
+    }
+  }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -127,6 +158,32 @@ export function TaskForm({ defaultValues, onSubmit, onCancel, isLoading }: TaskF
           />
         </div>
       </div>
+
+      {/* Assignees */}
+      {members.length > 0 && (
+        <div className="space-y-1">
+          <Label>담당자</Label>
+          <div className="flex flex-wrap gap-2">
+            {members.map((m) => {
+              const selected = selectedAssignees.includes(m.user_id);
+              return (
+                <button
+                  key={m.user_id}
+                  type="button"
+                  onClick={() => toggleAssignee(m.user_id)}
+                  className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+                    selected
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-gray-200 text-gray-600 hover:border-gray-400"
+                  }`}
+                >
+                  {m.user?.name ?? m.user_id}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="flex justify-end gap-2 pt-2">
