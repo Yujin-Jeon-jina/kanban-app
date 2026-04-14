@@ -47,13 +47,18 @@ export async function POST(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  console.log("[move] oldStatus:", oldStatus, "newStatus:", status, "task.workspace_id:", task?.workspace_id);
+
   // Notify on status change
   if (oldStatus && oldStatus !== status) {
+    console.log("[move] triggering Slack notification");
     try {
       await sendStatusChangedNotification(task, oldStatus, status, session.user.id);
     } catch (e) {
       console.error("[Slack] move notification failed:", e);
     }
+  } else {
+    console.log("[move] skipping notification: oldStatus === newStatus or oldStatus missing");
   }
 
   return NextResponse.json({ data: task });
