@@ -22,7 +22,7 @@ export function useTasks(workspaceId: string, viewMode: "my" | "team" = "team", 
   const { data: tasks, mutate } = useSWR<Task[]>(
     workspaceId ? `/api/tasks?${params}` : null,
     fetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false, dedupingInterval: 2000, keepPreviousData: true }
   );
 
   // Build board state from flat task array
@@ -52,7 +52,7 @@ export function useTasks(workspaceId: string, viewMode: "my" | "team" = "team", 
         },
         (payload) => {
           applyRealtimeUpdate(payload.new as Task);
-          mutate();
+          // No mutate() — optimistic update via store is sufficient
         }
       )
       .on(

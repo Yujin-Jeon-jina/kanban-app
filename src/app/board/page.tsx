@@ -13,14 +13,21 @@ export default async function BoardPage({ searchParams }: BoardPageProps) {
 
   const supabase = createServiceClient();
 
-  // Get first workspace for user
-  const { data: membership } = await supabase
+  // Get workspace — prefer team workspaces (member/admin) over personal (owner)
+  const { data: memberships } = await supabase
     .from("workspace_members")
-    .select("workspace_id")
-    .eq("user_id", session.user!.id)
-    .order("joined_at")
-    .limit(1)
-    .single();
+    .select("workspace_id, role")
+    .eq("user_id", session.user.id)
+    .order("joined_at");
+
+  const membership = memberships
+    ?.sort((a, b) => {
+      // Non-owner roles (member/admin) come first → shows team workspace
+      if (a.role !== "owner" && b.role === "owner") return -1;
+      if (a.role === "owner" && b.role !== "owner") return 1;
+      return 0;
+    })
+    .at(0);
 
   if (!membership) {
     return (
@@ -34,7 +41,7 @@ export default async function BoardPage({ searchParams }: BoardPageProps) {
     <div className="h-full">
       <KanbanBoard
         workspaceId={membership.workspace_id}
-        userId={session.user!.id!}
+        userId={session.user.id!}
         viewMode={viewMode}
       />
     </div>

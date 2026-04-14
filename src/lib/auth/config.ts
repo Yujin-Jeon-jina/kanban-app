@@ -25,20 +25,10 @@ export const authConfig: NextAuthConfig = {
       try {
         const supabase = createServiceClient();
 
-        // 1. Look up existing user by email to reuse their ID
-        const { data: existingUser } = await supabase
-          .from("users")
-          .select("id")
-          .eq("email", user.email!)
-          .single();
-
-        const userId = existingUser?.id ?? user.id!;
-        user.id = userId; // ensure JWT uses the canonical ID
-
-        // 2. Upsert user into public.users (keyed by canonical ID)
+        // 1. Upsert user into public.users
         await supabase.from("users").upsert(
           {
-            id: userId,
+            id: user.id,
             email: user.email,
             name: user.name ?? user.email,
             avatar_url: user.image ?? null,
@@ -46,63 +36,63 @@ export const authConfig: NextAuthConfig = {
           { onConflict: "id" }
         );
 
-        // 3. Check if workspace already exists
+        // 2. Check if workspace already exists
         const { data: existing } = await supabase
           .from("workspace_members")
           .select("workspace_id")
-          .eq("user_id", userId)
+          .eq("user_id", user.id)
           .limit(1)
           .single();
 
         if (!existing) {
-          // 4. Create default workspace
-          const slugBase = (user.name ?? user.email!.split("@")[0])
+          // 3. Create default workspace
+          const slugBase = (user.name ?? user.email.split("@")[0])
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, "-")
             .replace(/^-+|-+$/g, "");
-          const slug = `${slugBase}-${userId.slice(0, 6)}`;
+          const slug = `${slugBase}-${user.id.slice(0, 6)}`;
 
           const { data: workspace } = await supabase
             .from("workspaces")
             .insert({
-              name: `${user.name ?? user.email!.split("@")[0]}'s Workspace`,
+              name: `${user.name ?? user.email.split("@")[0]}'s Workspace`,
               slug,
-              owner_id: userId,
+              owner_id: user.id,
             })
             .select("id")
             .single();
 
           if (workspace) {
-            // 5. Add as owner member
+            // 4. Add as owner member
             await supabase.from("workspace_members").insert({
               workspace_id: workspace.id,
-              user_id: userId,
+              user_id: user.id,
               role: "owner",
             });
 
-            // 6. Create user profile
+            // 5. Create user profile
             await supabase.from("user_profiles").upsert(
               {
-                id: userId,
+                id: user.id,
                 name: user.name ?? user.email,
                 avatar_url: user.image ?? null,
               },
               { onConflict: "id" }
             );
 
-            // 7. Create empty integrations row
+            // 6. Create empty integrations row
             await supabase
               .from("user_integrations")
-              .insert({ user_id: userId })
+              .insert({ user_id: user.id })
               .throwOnError();
           }
         }
 
-        // 8. Persist Google tokens
+        // 7. Persist Google tokens
         if (account.access_token) {
           await supabase.from("user_integrations").upsert(
             {
-              user_id: userId,
+              user_id: user.id,
               google_access_token: account.access_token,
               google_refresh_token: account.refresh_token ?? null,
               google_token_expiry: account.expires_at

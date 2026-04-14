@@ -8,18 +8,7 @@ export const createTaskSchema = z.object({
   description: z.string().max(10000).optional(),
   status: taskStatusSchema.default("대기중"),
   priority: taskPrioritySchema.default("medium"),
-  due_date: z.string().optional().nullable().transform((v) => {
-    if (!v || v === "") return undefined;
-    // datetime-local returns "YYYY-MM-DDTHH:mm" without timezone — append local offset
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) {
-      const offset = -new Date().getTimezoneOffset();
-      const sign = offset >= 0 ? "+" : "-";
-      const h = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
-      const m = String(Math.abs(offset) % 60).padStart(2, "0");
-      return `${v}:00${sign}${h}:${m}`;
-    }
-    return v;
-  }),
+  due_date: z.string().datetime({ offset: true }).optional().nullable(),
   assignee_ids: z.array(z.string().uuid()).default([]),
   label_ids: z.array(z.string().uuid()).default([]),
 });
@@ -28,6 +17,7 @@ export const updateTaskSchema = createTaskSchema.partial().extend({
   google_calendar_event_id: z.string().optional().nullable(),
   google_calendar_event_url: z.string().url().optional().nullable(),
   notion_page_id: z.string().optional().nullable(),
+  archived: z.boolean().optional(),
 });
 
 export const moveTaskSchema = z.object({

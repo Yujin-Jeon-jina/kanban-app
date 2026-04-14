@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { updateTaskSchema } from "@/lib/validations/task";
 import { sendStatusChangedNotification } from "@/lib/slack/client";
 import type { TaskStatus } from "@/types";
@@ -15,12 +15,12 @@ export async function GET(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*)), comments:task_comments(*, user:users(*))`
+      `*, assignees:task_assignees(assigned_at, user_id, user:user_profiles(*)), labels:task_labels(label:labels(*)), comments:task_comments(*, user:user_profiles(*))`
     )
     .eq("id", id)
     .single();
@@ -52,7 +52,7 @@ export async function PATCH(
   }
 
   const { assignee_ids, label_ids, ...taskUpdates } = parsed.data;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   // Get current task to detect status change
   const { data: currentTask } = await supabase
@@ -95,12 +95,14 @@ export async function PATCH(
   }
 
   // Send Slack notification for status change
-  if (taskUpdates.status && oldStatus && taskUpdates.status !== oldStatus) {
-    try {
-      await sendStatusChangedNotification(task, oldStatus, taskUpdates.status, session.user.id);
-    } catch (e) {
-      console.error("[Slack] status change notification failed:", e);
-    }
+  if (
+    taskUpdates.status &&
+    oldStatus &&
+    taskUpdates.status !== oldStatus
+  ) {
+    sendStatusChangedNotification(task, oldStatus, taskUpdates.status, session.user.id).catch(
+      console.error
+    );
   }
 
   return NextResponse.json({ data: task });
@@ -116,7 +118,7 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   const { error } = await supabase.from("tasks").delete().eq("id", id);
   if (error) {

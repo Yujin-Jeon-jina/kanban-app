@@ -41,54 +41,49 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Look up existing user by email
-  const { data: existingUsers } = await serviceClient
-    .from("user_profiles")
-    .select("id")
-    .eq("id", (
-      await serviceClient
-        .from("auth.users")
-        .select("id")
-        .eq("email", email)
-        .single()
-    ).data?.id ?? "");
+  // Look up user by email in our custom users table (NextAuth-compatible)
+  const { data: existingUser } = await serviceClient
+    .from("users")
+    .select("id, name, avatar_url")
+    .eq("email", email)
+    .single();
 
-  let userId: string | null = null;
-
-  // Try to find user via auth admin API
-  const { data: authUsers } = await serviceClient.auth.admin.listUsers();
-  const existingAuthUser = authUsers?.users?.find((u) => u.email === email);
-
-  if (existingAuthUser) {
-    userId = existingAuthUser.id;
-
-    // Add to workspace
-    const { error: memberError } = await serviceClient
-      .from("workspace_members")
-      .upsert(
-        { workspace_id: workspaceId, user_id: userId, role },
-        { onConflict: "workspace_id,user_id" }
-      );
-
-    if (memberError) {
-      return NextResponse.json({ error: memberError.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ data: { userId, invited: false } });
+  if (!existingUser) {
+    return NextResponse.json(
+      {
+        error:
+          "가입된 사용자를 찾을 수 없습니다. 해당 사용자가 먼저 Google로 로그인해야 합니다.",
+      },
+      { status: 404 }
+    );
   }
 
-  // User doesn't exist — send invite email
-  const { data: inviteData, error: inviteError } =
-    await serviceClient.auth.admin.inviteUserByEmail(email, {
-      data: { workspace_id: workspaceId, role },
-    });
+  // Add to workspace
+  const { error: memberError } = await serviceClient
+    .from("workspace_members")
+    .upsert(
+      { workspace_id: workspaceId, user_id: existingUser.id, role },
+      { onConflict: "workspace_id,user_id" }
+    );
 
-  if (inviteError) {
-    return NextResponse.json({ error: inviteError.message }, { status: 500 });
+  if (memberError) {
+    return NextResponse.json({ error: memberError.message }, { status: 500 });
   }
 
-  return NextResponse.json(
-    { data: { userId: inviteData.user.id, invited: true } },
-    { status: 201 }
+  // Ensure user_profiles row exists
+  await serviceClient.from("user_profiles").upsert(
+    {
+      id: existingUser.id,
+      name: existingUser.name ?? email,
+      avatar_url: existingUser.avatar_url ?? null,
+    },
+    { onConflict: "id" }
   );
+
+  // Ensure user_integrations row exists
+  await serviceClient
+    .from("user_integrations")
+    .upsert({ user_id: existingUser.id }, { onConflict: "user_id" });
+
+  return NextResponse.json({ data: { userId: existingUser.id, invited: false } });
 }

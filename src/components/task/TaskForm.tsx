@@ -31,8 +31,7 @@ export function TaskForm({ defaultValues, onSubmit, onCancel, isLoading }: TaskF
     control,
     formState: { errors },
   } = useForm<CreateTaskInput>({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver: zodResolver(createTaskSchema) as any,
+    resolver: zodResolver(createTaskSchema),
     defaultValues: {
       title: "",
       description: "",
@@ -66,16 +65,6 @@ export function TaskForm({ defaultValues, onSubmit, onCancel, isLoading }: TaskF
           placeholder="상세 내용을 입력하세요"
           rows={3}
           {...register("description")}
-        />
-      </div>
-
-      {/* Due date */}
-      <div className="space-y-1">
-        <Label htmlFor="due_date">마감일</Label>
-        <Input
-          id="due_date"
-          type="datetime-local"
-          {...register("due_date")}
         />
       </div>
 
@@ -126,6 +115,16 @@ export function TaskForm({ defaultValues, onSubmit, onCancel, isLoading }: TaskF
             )}
           />
         </div>
+      </div>
+
+      {/* Due date */}
+      <div className="space-y-1">
+        <Label htmlFor="due_date">마감일</Label>
+        <Input
+          id="due_date"
+          type="datetime-local"
+          {...register("due_date")}
+        />
       </div>
 
       {/* Actions */}

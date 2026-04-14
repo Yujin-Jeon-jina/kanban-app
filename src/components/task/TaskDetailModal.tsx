@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, Archive, ArchiveRestore } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +25,7 @@ interface TaskDetailModalProps {
   workspaceId: string;
   onSave: (data: CreateTaskPayload) => Promise<void>;
   onDelete?: () => Promise<void>;
+  onArchive?: (archived: boolean) => Promise<void>;
 }
 
 export function TaskDetailModal({
@@ -35,6 +36,7 @@ export function TaskDetailModal({
   workspaceId,
   onSave,
   onDelete,
+  onArchive,
 }: TaskDetailModalProps) {
   const [isEditing, setIsEditing] = useState(!task);
   const [isLoading, setIsLoading] = useState(false);
@@ -183,25 +185,44 @@ export function TaskDetailModal({
 
             {/* Actions */}
             <div className="flex justify-between border-t pt-3">
-              {onDelete && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleDelete}
-                  disabled={isLoading}
-                  className="text-red-500 hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="mr-1.5 h-4 w-4" />
-                  삭제
-                </Button>
-              )}
+              <div className="flex gap-2">
+                {onDelete && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleDelete}
+                    disabled={isLoading}
+                    className="text-red-500 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 className="mr-1.5 h-4 w-4" />
+                    삭제
+                  </Button>
+                )}
+                {onArchive && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onArchive(!task.archived)}
+                    disabled={isLoading}
+                    className="text-gray-500 hover:bg-gray-100"
+                  >
+                    {task.archived ? (
+                      <><ArchiveRestore className="mr-1.5 h-4 w-4" />복원</>
+                    ) : (
+                      <><Archive className="mr-1.5 h-4 w-4" />아카이브</>
+                    )}
+                  </Button>
+                )}
+              </div>
               <div className="ml-auto flex gap-2">
                 <Button variant="outline" size="sm" onClick={onClose}>
                   닫기
                 </Button>
-                <Button size="sm" onClick={() => setIsEditing(true)}>
-                  수정
-                </Button>
+                {!task.archived && (
+                  <Button size="sm" onClick={() => setIsEditing(true)}>
+                    수정
+                  </Button>
+                )}
               </div>
             </div>
           </div>

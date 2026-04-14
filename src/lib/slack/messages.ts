@@ -15,28 +15,22 @@ const STATUS_COLOR: Record<TaskStatus, string> = {
   보류: "#f59e0b",
 };
 
-function taskBlock(task: Task, assigneeNames?: string[]) {
-  const fields = [
-    { type: "mrkdwn", text: `*상태:* ${STATUS_EMOJI[task.status]} ${task.status}` },
-    {
-      type: "mrkdwn",
-      text: task.due_date
-        ? `*마감일:* ${formatDateTime(task.due_date)}`
-        : "*마감일:* 없음",
-    },
-  ];
-
-  if (assigneeNames && assigneeNames.length > 0) {
-    fields.push({
-      type: "mrkdwn",
-      text: `*담당자:* ${assigneeNames.join(", ")}`,
-    });
-  }
-
-  return { type: "section", fields };
+function taskBlock(task: Task) {
+  return {
+    type: "section",
+    fields: [
+      { type: "mrkdwn", text: `*상태:* ${STATUS_EMOJI[task.status]} ${task.status}` },
+      {
+        type: "mrkdwn",
+        text: task.due_date
+          ? `*마감일:* ${formatDateTime(task.due_date)}`
+          : "*마감일:* 없음",
+      },
+    ],
+  };
 }
 
-export function taskAssignedMessage(task: Task, actor?: User, assigneeNames?: string[]) {
+export function taskAssignedMessage(task: Task, actor?: User) {
   const actorName = actor?.name ?? "누군가";
   return {
     attachments: [
@@ -49,12 +43,18 @@ export function taskAssignedMessage(task: Task, actor?: User, assigneeNames?: st
           },
           {
             type: "section",
-            text: {
-              type: "mrkdwn",
-              text: `*${task.title}*\n_${actorName}님이 배정했습니다._`,
-            },
+            text: { type: "mrkdwn", text: `*${task.title}*\n_${actorName}님이 배정했습니다._` },
           },
-          taskBlock(task, assigneeNames),
+          taskBlock(task),
+          {
+            type: "context",
+            elements: [
+              {
+                type: "mrkdwn",
+                text: `ID: \`${task.id}\``,
+              },
+            ],
+          },
         ],
       },
     ],
@@ -65,8 +65,7 @@ export function statusChangedMessage(
   task: Task,
   oldStatus: TaskStatus,
   newStatus: TaskStatus,
-  actor?: User,
-  assigneeNames?: string[]
+  actor?: User
 ) {
   const actorName = actor?.name ?? "누군가";
   return {
@@ -85,14 +84,14 @@ export function statusChangedMessage(
               text: `*${task.title}*\n${STATUS_EMOJI[oldStatus]} ${oldStatus} → ${STATUS_EMOJI[newStatus]} ${newStatus}\n_${actorName}님이 변경했습니다._`,
             },
           },
-          taskBlock(task, assigneeNames),
+          taskBlock(task),
         ],
       },
     ],
   };
 }
 
-export function dueDateReminderMessage(task: Task, assigneeNames?: string[]) {
+export function dueDateReminderMessage(task: Task) {
   return {
     attachments: [
       {
@@ -109,7 +108,7 @@ export function dueDateReminderMessage(task: Task, assigneeNames?: string[]) {
               text: `*${task.title}*\n마감일이 24시간 이내입니다!`,
             },
           },
-          taskBlock(task, assigneeNames),
+          taskBlock(task),
         ],
       },
     ],

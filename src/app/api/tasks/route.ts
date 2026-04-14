@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { createTaskSchema } from "@/lib/validations/task";
 import { sendTaskAssignedNotifications } from "@/lib/slack/client";
 
@@ -14,32 +14,32 @@ export async function GET(req: NextRequest) {
   const workspaceId = searchParams.get("workspace_id");
   const status = searchParams.get("status");
   const assigneeId = searchParams.get("assignee_id");
+  const archived = searchParams.get("archived") === "true";
 
   if (!workspaceId) {
     return NextResponse.json({ error: "workspace_id required" }, { status: 400 });
   }
 
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   let query = supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*))`
+      `*, assignees:task_assignees(user_id, user:user_profiles(id, name, avatar_url)), labels:task_labels(label:labels(id, name, color))`
     )
     .eq("workspace_id", workspaceId)
-    .order("position", { ascending: true });
+    .eq("archived", archived)
+    .order("updated_at", { ascending: false });
 
   if (status) query = query.eq("status", status);
   if (assigneeId) {
-    const { data: assigneeTasks } = await supabase
-      .from("task_assignees")
-      .select("task_id")
-      .eq("user_id", assigneeId);
-    const taskIds = assigneeTasks?.map((t) => t.task_id) ?? [];
-    if (taskIds.length === 0) {
-      return NextResponse.json({ data: [] });
-    }
-    query = query.in("id", taskIds);
+    query = query.in(
+      "id",
+      supabase
+        .from("task_assignees")
+        .select("task_id")
+        .eq("user_id", assigneeId) as unknown as string[]
+    );
   }
 
   const { data, error } = await query;
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { assignee_ids, label_ids, ...taskData } = parsed.data;
-  const supabase = await createClient();
+  const supabase = createServiceClient();
 
   // Get max position for the target column
   const { data: maxPosData } = await supabase.rpc("get_column_max_position", {
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
   const { data: fullTask } = await supabase
     .from("tasks")
     .select(
-      `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*))`
+      `*, assignees:task_assignees(assigned_at, user_id, user:user_profiles(*)), labels:task_labels(label:labels(*))`
     )
     .eq("id", task.id)
     .single();
