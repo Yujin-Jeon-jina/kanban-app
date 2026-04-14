@@ -25,11 +25,11 @@ export const authConfig: NextAuthConfig = {
       try {
         const supabase = createServiceClient();
 
-        // 1. Look up existing user by email to reuse their ID
+        // 1. Look up existing user by email to reuse their ID (case-insensitive)
         const { data: existingUser } = await supabase
           .from("users")
           .select("id")
-          .eq("email", user.email!)
+          .ilike("email", user.email!)
           .single();
 
         const userId = existingUser?.id ?? user.id!;

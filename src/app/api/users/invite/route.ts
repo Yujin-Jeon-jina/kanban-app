@@ -41,11 +41,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Look up user in the public users table by email (NextAuth users)
+  // Look up user in the public users table by email (case-insensitive)
   const { data: existingUser } = await serviceClient
     .from("users")
     .select("id")
-    .eq("email", email)
+    .ilike("email", email)
     .single();
 
   if (existingUser) {
