@@ -49,9 +49,11 @@ export async function POST(
 
   // Notify on status change
   if (oldStatus && oldStatus !== status) {
-    sendStatusChangedNotification(task, oldStatus, status, session.user.id).catch(
-      console.error
-    );
+    try {
+      await sendStatusChangedNotification(task, oldStatus, status, session.user.id);
+    } catch (e) {
+      console.error("[Slack] move notification failed:", e);
+    }
   }
 
   return NextResponse.json({ data: task });

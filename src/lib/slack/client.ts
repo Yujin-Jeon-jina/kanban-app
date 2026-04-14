@@ -71,7 +71,7 @@ export async function sendTaskAssignedNotifications(
   ]);
 
   if (!workspace?.slack_webhook_url) return;
-  if (!workspace.slack_notify_assigned) return;
+  if (workspace.slack_notify_assigned === false) return;
 
   const message = taskAssignedMessage(task, actor, assigneeNames);
   await sendSlackMessage(workspace.slack_webhook_url, message);
@@ -90,7 +90,7 @@ export async function sendStatusChangedNotification(
   ]);
 
   if (!workspace?.slack_webhook_url) return;
-  if (!workspace.slack_notify_status_change) return;
+  if (workspace.slack_notify_status_change === false) return;
 
   const message = statusChangedMessage(task, oldStatus, newStatus, actor, assigneeNames);
   await sendSlackMessage(workspace.slack_webhook_url, message);
