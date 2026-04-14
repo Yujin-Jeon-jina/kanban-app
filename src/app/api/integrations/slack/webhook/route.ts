@@ -3,16 +3,13 @@ import { auth } from "@/auth";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendSlackMessage } from "@/lib/slack/client";
 
-async function getUserWorkspace(userId: string) {
+async function getUserWorkspaces(userId: string) {
   const supabase = createServiceClient();
   const { data } = await supabase
     .from("workspace_members")
     .select("workspace_id, role")
-    .eq("user_id", userId)
-    .order("joined_at")
-    .limit(1)
-    .single();
-  return data;
+    .eq("user_id", userId);
+  return data ?? [];
 }
 
 export async function POST(req: NextRequest) {
@@ -21,11 +18,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const membership = await getUserWorkspace(session.user.id);
-  if (!membership) {
+  const memberships = await getUserWorkspaces(session.user.id);
+  if (!memberships.length) {
     return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
   }
-  if (!["owner", "admin"].includes(membership.role)) {
+
+  const adminMemberships = memberships.filter((m) =>
+    ["owner", "admin"].includes(m.role)
+  );
+  if (!adminMemberships.length) {
     return NextResponse.json(
       { error: "관리자만 Slack을 설정할 수 있습니다." },
       { status: 403 }
@@ -45,10 +46,12 @@ export async function POST(req: NextRequest) {
   if (notify_status_change !== undefined) updateData.slack_notify_status_change = notify_status_change;
   if (notify_due_date_hours !== undefined) updateData.slack_notify_due_date_hours = notify_due_date_hours;
 
+  // Update all workspaces the user owns/admins
+  const workspaceIds = adminMemberships.map((m) => m.workspace_id);
   const { error } = await supabase
     .from("workspaces")
     .update(updateData)
-    .eq("id", membership.workspace_id);
+    .in("id", workspaceIds);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -64,16 +67,19 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const membership = await getUserWorkspace(session.user.id);
-  if (!membership) {
+  const memberships = await getUserWorkspaces(session.user.id);
+  if (!memberships.length) {
     return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
   }
 
   const supabase = createServiceClient();
+  const workspaceIds = memberships.map((m) => m.workspace_id);
   const { data } = await supabase
     .from("workspaces")
     .select("slack_webhook_url")
-    .eq("id", membership.workspace_id)
+    .in("id", workspaceIds)
+    .not("slack_webhook_url", "is", null)
+    .limit(1)
     .single();
 
   if (!data?.slack_webhook_url) {
