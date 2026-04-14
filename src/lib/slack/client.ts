@@ -53,7 +53,10 @@ async function getAssigneeNames(taskId: string): Promise<string[]> {
     .from("task_assignees")
     .select("user:users(name)")
     .eq("task_id", taskId);
-  return (data ?? []).map((row) => (row.user as { name: string } | null)?.name ?? "").filter(Boolean);
+  return (data ?? []).map((row) => {
+    const u = row.user as unknown as { name: string } | null;
+    return u?.name ?? "";
+  }).filter(Boolean);
 }
 
 export async function sendTaskAssignedNotifications(
