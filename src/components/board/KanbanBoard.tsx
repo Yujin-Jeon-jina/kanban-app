@@ -104,7 +104,14 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
           if (selectedTask) {
             await updateTask(selectedTask.id, data);
           } else {
-            await createTask({ ...data, status: createForStatus ?? "대기중" });
+            // In "my tasks" view, auto-assign to current user if no assignees set
+            const assignee_ids =
+              data.assignee_ids && data.assignee_ids.length > 0
+                ? data.assignee_ids
+                : viewMode === "my" && userId
+                ? [userId]
+                : data.assignee_ids ?? [];
+            await createTask({ ...data, status: createForStatus ?? "대기중", assignee_ids });
           }
           handleModalClose();
         }}
