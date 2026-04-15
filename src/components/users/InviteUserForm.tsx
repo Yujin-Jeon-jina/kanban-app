@@ -33,8 +33,7 @@ export function InviteUserForm({ workspaceId, onSuccess, onCancel }: InviteUserF
     watch,
     formState: { errors },
   } = useForm<InviteUserInput>({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver: zodResolver(inviteUserSchema) as any,
+    resolver: zodResolver(inviteUserSchema),
     defaultValues: { role: "member" },
   });
 

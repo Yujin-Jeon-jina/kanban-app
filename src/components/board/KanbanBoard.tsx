@@ -153,6 +153,12 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
             handleModalClose();
           }
         }}
+        onArchive={async (archived) => {
+          if (selectedTask) {
+            await updateTask(selectedTask.id, { archived });
+            handleModalClose();
+          }
+        }}
       />
     </>
   );
