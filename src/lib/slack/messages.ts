@@ -1,5 +1,15 @@
 import type { Task, TaskStatus, User } from "@/types";
-import { formatDateTime } from "@/lib/utils";
+
+function formatKST(dateStr: string): string {
+  return new Date(dateStr).toLocaleString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 const STATUS_EMOJI: Record<TaskStatus, string> = {
   대기중: "⏳",
@@ -21,7 +31,7 @@ function taskBlock(task: Task, assigneeNames?: string[]) {
     {
       type: "mrkdwn",
       text: task.due_date
-        ? `*마감일:* ${formatDateTime(task.due_date)}`
+        ? `*마감일:* ${formatKST(task.due_date)}`
         : "*마감일:* 없음",
     },
   ];
