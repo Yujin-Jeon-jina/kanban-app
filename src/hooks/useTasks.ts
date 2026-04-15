@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useBoardStore } from "@/store/boardStore";
 import { getPositionBetween } from "@/lib/utils";
@@ -22,10 +22,13 @@ export function useTasks(workspaceId: string, viewMode: "my" | "team" = "team", 
     revalidateOnFocus: false,
   });
 
-  const tasks =
-    viewMode === "my" && userId && allTasks
-      ? allTasks.filter((t) => t.assignees?.some((a) => a.user_id === userId))
-      : allTasks;
+  const tasks = useMemo(() => {
+    if (!allTasks) return undefined;
+    if (viewMode === "my" && userId) {
+      return allTasks.filter((t) => t.assignees?.some((a) => a.user_id === userId));
+    }
+    return allTasks;
+  }, [allTasks, viewMode, userId]);
 
   // Build board state from flat task array
   useEffect(() => {
