@@ -94,13 +94,11 @@ export async function PATCH(
     }
   }
 
-  // Send Slack notification for status change
+  // Send Slack notification for status change (async — don't block the response)
   if (taskUpdates.status && oldStatus && taskUpdates.status !== oldStatus) {
-    try {
-      await sendStatusChangedNotification(task, oldStatus, taskUpdates.status, session.user.id);
-    } catch (e) {
-      console.error("[Slack] status change notification failed:", e);
-    }
+    sendStatusChangedNotification(task, oldStatus, taskUpdates.status, session.user.id).catch(
+      (e) => console.error("[Slack] status change notification failed:", e)
+    );
   }
 
   return NextResponse.json({ data: task });

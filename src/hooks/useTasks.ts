@@ -16,14 +16,16 @@ const fetcher = (url: string) =>
 export function useTasks(workspaceId: string, viewMode: "my" | "team" = "team", userId?: string) {
   const { setColumns, applyRealtimeUpdate, applyRealtimeDelete } = useBoardStore();
 
-  const params = new URLSearchParams({ workspace_id: workspaceId });
-  if (viewMode === "my" && userId) params.set("assignee_id", userId);
+  // Always fetch full team data — filter client-side for "my" view (no extra API call)
+  const teamUrl = workspaceId ? `/api/tasks?workspace_id=${workspaceId}` : null;
+  const { data: allTasks, mutate } = useSWR<Task[]>(teamUrl, fetcher, {
+    revalidateOnFocus: false,
+  });
 
-  const { data: tasks, mutate } = useSWR<Task[]>(
-    workspaceId ? `/api/tasks?${params}` : null,
-    fetcher,
-    { revalidateOnFocus: false }
-  );
+  const tasks =
+    viewMode === "my" && userId && allTasks
+      ? allTasks.filter((t) => t.assignees?.some((a) => a.user_id === userId))
+      : allTasks;
 
   // Build board state from flat task array
   useEffect(() => {
