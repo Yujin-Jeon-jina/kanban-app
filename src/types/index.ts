@@ -96,6 +96,7 @@ export interface Task {
   priority: TaskPriority;
   position: number;
   due_date: string | null;
+  archived: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -191,6 +192,7 @@ export interface UpdateTaskPayload extends Partial<CreateTaskPayload> {
   google_calendar_event_id?: string | null;
   google_calendar_event_url?: string | null;
   notion_page_id?: string | null;
+  archived?: boolean;
 }
 
 export interface MoveTaskPayload {

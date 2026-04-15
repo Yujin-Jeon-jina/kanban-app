@@ -42,6 +42,7 @@ export default async function MembersSettingsPage() {
         <main className="flex-1 overflow-auto p-8">
           <UserManagementPanel
             workspaceId={membership?.workspace_id ?? ""}
+            workspaceName={workspace?.name ?? "내 워크스페이스"}
             currentUserId={session.user!.id!}
             currentUserRole={(membership?.role as WorkspaceMember["role"]) ?? "member"}
           />

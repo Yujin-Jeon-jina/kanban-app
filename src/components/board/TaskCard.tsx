@@ -1,8 +1,7 @@
 "use client";
 
 import { Draggable } from "@hello-pangea/dnd";
-import { CalendarDays, MessageSquare, Paperclip } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Archive, CalendarDays, MessageSquare } from "lucide-react";
 import { UserAvatar } from "@/components/users/UserAvatar";
 import { cn, formatDate, isDueDatePast, isDueDateSoon } from "@/lib/utils";
 import { PRIORITY_COLORS, PRIORITY_LABELS } from "@/types";
@@ -12,9 +11,10 @@ interface TaskCardProps {
   task: Task;
   index: number;
   onClick: (task: Task) => void;
+  onArchive?: (taskId: string) => void;
 }
 
-export function TaskCard({ task, index, onClick }: TaskCardProps) {
+export function TaskCard({ task, index, onClick, onArchive }: TaskCardProps) {
   const duePast = isDueDatePast(task.due_date);
   const dueSoon = !duePast && isDueDateSoon(task.due_date);
 
@@ -27,10 +27,23 @@ export function TaskCard({ task, index, onClick }: TaskCardProps) {
           {...provided.dragHandleProps}
           onClick={() => onClick(task)}
           className={cn(
-            "group mb-2 cursor-pointer rounded-lg border bg-white p-3 shadow-sm transition-shadow hover:shadow-md",
+            "group relative mb-2 cursor-pointer rounded-lg border bg-white p-3 shadow-sm transition-shadow hover:shadow-md",
             snapshot.isDragging && "rotate-1 shadow-lg ring-2 ring-blue-400"
           )}
         >
+          {/* Archive button — 완료 컬럼에서만 표시 */}
+          {task.status === "완료" && onArchive && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onArchive(task.id);
+              }}
+              className="absolute right-2 top-2 hidden rounded p-0.5 text-gray-300 hover:bg-gray-100 hover:text-gray-500 group-hover:flex"
+              title="아카이브"
+            >
+              <Archive className="h-3.5 w-3.5" />
+            </button>
+          )}
           {/* Labels */}
           {task.labels && task.labels.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1">

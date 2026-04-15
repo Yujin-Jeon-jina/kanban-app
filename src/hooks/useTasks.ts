@@ -152,7 +152,40 @@ export function useTasks(workspaceId: string, viewMode: "my" | "team" = "team", 
     [mutate]
   );
 
-  return { tasks, moveTask, createTask, updateTask, deleteTask, mutate };
+  const archiveTask = useCallback(
+    async (taskId: string) => {
+      await fetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived: true }),
+      });
+      mutate();
+    },
+    [mutate]
+  );
+
+  return { tasks, moveTask, createTask, updateTask, deleteTask, archiveTask, mutate };
+}
+
+export function useArchivedTasks(workspaceId: string) {
+  const url = workspaceId ? `/api/tasks?workspace_id=${workspaceId}&archived=true` : null;
+  const { data: archivedTasks, mutate } = useSWR<Task[]>(url, fetcher, {
+    revalidateOnFocus: false,
+  });
+
+  const restoreTask = useCallback(
+    async (taskId: string) => {
+      await fetch(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived: false }),
+      });
+      mutate();
+    },
+    [mutate]
+  );
+
+  return { archivedTasks, restoreTask, mutate };
 }
 
 export function useViewMode() {

@@ -28,6 +28,7 @@ export const updateTaskSchema = createTaskSchema.partial().extend({
   google_calendar_event_id: z.string().optional().nullable(),
   google_calendar_event_url: z.string().url().optional().nullable(),
   notion_page_id: z.string().optional().nullable(),
+  archived: z.boolean().optional(),
 });
 
 export const moveTaskSchema = z.object({

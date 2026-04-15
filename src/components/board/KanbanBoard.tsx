@@ -2,10 +2,12 @@
 
 import { useState, useCallback } from "react";
 import { DragDropContext, type DropResult } from "@hello-pangea/dnd";
+import { Archive } from "lucide-react";
 import { KanbanColumn } from "./KanbanColumn";
+import { ArchivePanel } from "./ArchivePanel";
 import { TaskDetailModal } from "@/components/task/TaskDetailModal";
 import { useBoardStore } from "@/store/boardStore";
-import { useTasks } from "@/hooks/useTasks";
+import { useTasks, useArchivedTasks } from "@/hooks/useTasks";
 import { BOARD_COLUMNS } from "@/types";
 import type { Task, TaskStatus } from "@/types";
 
@@ -17,15 +19,17 @@ interface KanbanBoardProps {
 
 export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps) {
   const { columns, setIsDragging, optimisticMove } = useBoardStore();
-  const { moveTask, createTask, updateTask, deleteTask } = useTasks(
+  const { moveTask, createTask, updateTask, deleteTask, archiveTask } = useTasks(
     workspaceId,
     viewMode,
     userId
   );
+  const { archivedTasks } = useArchivedTasks(workspaceId);
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [createForStatus, setCreateForStatus] = useState<TaskStatus | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
 
   const handleDragEnd = useCallback(
     async (result: DropResult) => {
@@ -78,6 +82,26 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
 
   return (
     <>
+      {/* Archive toggle button */}
+      <div className="mb-3 flex justify-end">
+        <button
+          onClick={() => setShowArchive((v) => !v)}
+          className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+            showArchive
+              ? "bg-gray-200 text-gray-700"
+              : "text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          }`}
+        >
+          <Archive className="h-3.5 w-3.5" />
+          아카이브
+          {(archivedTasks?.length ?? 0) > 0 && (
+            <span className="ml-0.5 rounded-full bg-gray-400 px-1.5 py-0.5 text-[10px] text-white">
+              {archivedTasks!.length}
+            </span>
+          )}
+        </button>
+      </div>
+
       <DragDropContext
         onDragStart={() => setIsDragging(true)}
         onDragEnd={handleDragEnd}
@@ -89,8 +113,16 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
               column={col}
               onTaskClick={handleTaskClick}
               onAddTask={handleAddTask}
+              onArchive={archiveTask}
             />
           ))}
+          {showArchive && (
+            <ArchivePanel
+              workspaceId={workspaceId}
+              onClose={() => setShowArchive(false)}
+              onTaskClick={handleTaskClick}
+            />
+          )}
         </div>
       </DragDropContext>
 

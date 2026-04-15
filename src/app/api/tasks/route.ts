@@ -21,12 +21,15 @@ export async function GET(req: NextRequest) {
 
   const supabase = await createClient();
 
+  const showArchived = searchParams.get("archived") === "true";
+
   let query = supabase
     .from("tasks")
     .select(
       `*, assignees:task_assignees(assigned_at, user_id, user:users(*)), labels:task_labels(label:labels(*))`
     )
     .eq("workspace_id", workspaceId)
+    .eq("archived", showArchived)
     .order("position", { ascending: true });
 
   if (status) query = query.eq("status", status);

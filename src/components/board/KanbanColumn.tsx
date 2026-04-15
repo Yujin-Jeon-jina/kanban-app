@@ -10,9 +10,10 @@ interface KanbanColumnProps {
   column: BoardColumnType;
   onTaskClick: (task: Task) => void;
   onAddTask: (status: BoardColumnType["status"]) => void;
+  onArchive?: (taskId: string) => void;
 }
 
-export function KanbanColumn({ column, onTaskClick, onAddTask }: KanbanColumnProps) {
+export function KanbanColumn({ column, onTaskClick, onAddTask, onArchive }: KanbanColumnProps) {
   return (
     <div className="flex w-72 flex-shrink-0 flex-col rounded-xl bg-gray-50">
       {/* Column Header */}
@@ -51,6 +52,7 @@ export function KanbanColumn({ column, onTaskClick, onAddTask }: KanbanColumnPro
                 task={task}
                 index={index}
                 onClick={onTaskClick}
+                onArchive={onArchive}
               />
             ))}
             {provided.placeholder}

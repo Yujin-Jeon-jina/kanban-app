@@ -63,6 +63,40 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: memberError.message }, { status: 500 });
     }
 
+    // Clean up empty personal workspace if the user owns one
+    // (created automatically on first login, now redundant after joining a team)
+    const { data: personalWorkspace } = await serviceClient
+      .from("workspaces")
+      .select("id")
+      .eq("owner_id", existingUser.id)
+      .neq("id", workspaceId)
+      .single();
+
+    if (personalWorkspace) {
+      const [{ count: taskCount }, { count: memberCount }] = await Promise.all([
+        serviceClient
+          .from("tasks")
+          .select("*", { count: "exact", head: true })
+          .eq("workspace_id", personalWorkspace.id),
+        serviceClient
+          .from("workspace_members")
+          .select("*", { count: "exact", head: true })
+          .eq("workspace_id", personalWorkspace.id),
+      ]);
+
+      // Only delete if workspace is empty (no tasks) and user is the sole member
+      if ((taskCount ?? 0) === 0 && (memberCount ?? 0) <= 1) {
+        await serviceClient
+          .from("workspace_members")
+          .delete()
+          .eq("workspace_id", personalWorkspace.id);
+        await serviceClient
+          .from("workspaces")
+          .delete()
+          .eq("id", personalWorkspace.id);
+      }
+    }
+
     return NextResponse.json({ data: { userId: existingUser.id, invited: false } });
   }
 
