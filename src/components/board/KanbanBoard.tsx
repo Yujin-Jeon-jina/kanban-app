@@ -2,14 +2,26 @@
 
 import { useState, useCallback } from "react";
 import { DragDropContext, type DropResult } from "@hello-pangea/dnd";
-import { Archive } from "lucide-react";
+import { Archive, ExternalLink } from "lucide-react";
 import { KanbanColumn } from "./KanbanColumn";
 import { ArchivePanel } from "./ArchivePanel";
 import { TaskDetailModal } from "@/components/task/TaskDetailModal";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { useBoardStore } from "@/store/boardStore";
 import { useTasks, useArchivedTasks } from "@/hooks/useTasks";
 import { BOARD_COLUMNS } from "@/types";
 import type { Task, TaskStatus } from "@/types";
+
+const NOTION_URL =
+  "https://www.notion.so/QandaCX_BizOps-34457ee8a572805c9988ff2a9d27ee51";
 
 interface KanbanBoardProps {
   workspaceId: string;
@@ -30,6 +42,7 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
   const [createForStatus, setCreateForStatus] = useState<TaskStatus | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
+  const [showDoneNotice, setShowDoneNotice] = useState(false);
 
   const handleDragEnd = useCallback(
     async (result: DropResult) => {
@@ -53,6 +66,10 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
 
       // Persist to server
       await moveTask(draggableId, fromStatus, toStatus, toIndex, columns);
+
+      if (toStatus === "완료" && fromStatus !== "완료") {
+        setShowDoneNotice(true);
+      }
     },
     [columns, moveTask, optimisticMove, setIsDragging]
   );
@@ -125,6 +142,32 @@ export function KanbanBoard({ workspaceId, userId, viewMode }: KanbanBoardProps)
           )}
         </div>
       </DragDropContext>
+
+      <Dialog open={showDoneNotice} onOpenChange={setShowDoneNotice}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>완료 처리 안내</DialogTitle>
+            <DialogDescription className="pt-2 leading-relaxed">
+              아래 현황 정리 페이지에서 내용 작성 및 완료 처리를 진행해 주세요.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col gap-2 sm:flex-row">
+            <Button variant="outline" onClick={() => setShowDoneNotice(false)}>
+              닫기
+            </Button>
+            <Button
+              onClick={() => {
+                window.open(NOTION_URL, "_blank");
+                setShowDoneNotice(false);
+              }}
+              className="gap-1.5"
+            >
+              <ExternalLink className="h-4 w-4" />
+              현황 정리 한판 바로가기
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <TaskDetailModal
         isOpen={isModalOpen}
